@@ -20,6 +20,9 @@
   },
   "homepage": "https://github.com/rdeleon-bran/CSC_337_Final_Project#readme",
   "dependencies": {
-    "express": "^5.3.0"
+    "bcrypt": "^6.0.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "mongodb": "^7.10.0"
   }
 }

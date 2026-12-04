@@ -10,33 +10,46 @@ const database = client.db("gameReviewDB");
 
 app.use(express.json());
 
+app.use(express.static(__dirname + "/public"));
+
 // Open the home page
 app.get("/", function(req, res) {
-    res.sendFile(__dirname + "/home.html");
+    res.sendFile(__dirname + "/public/home.html");
 });
 
-// Files that can be accessed by the browser
-const publicFiles = [
-    "home.html",
-    "register.html",
-    "login.html",
-    "games.html",
-    "gameDetails.html",
-    "profile.html",
-    "style.css",
-    "script.js",
-    "minecraft.jpg",
-    "limbus.jpg",
-    "stardewvalley.jpg"
-];
 
-for (let i = 0; i < publicFiles.length; i++) {
+// Add games to the database
+async function addGames() {
 
-    const file = publicFiles[i];
+    const gamesCollection = database.collection("games");
 
-    app.get("/" + file, function(req, res) {
-        res.sendFile(__dirname + "/" + file);
-    });
+    const games = [
+        {
+            title: "Minecraft",
+            genre: "Sandbox",
+            description: "A sandbox game where players can explore, build, and survive in an open world.",
+            image: "images/minecraft.jpg"
+        },
+        {
+            title: "Limbus Company",
+            genre: "RPG",
+            description: "A turn-based role-playing game where players manage a group of Sinners and explore a dark city.",
+            image: "images/limbus.jpg"
+        },
+        {
+            title: "Stardew Valley",
+            genre: "Simulation",
+            description: "A farming simulation game where players grow crops, raise animals, and meet villagers.",
+            image: "images/stardewvalley.jpg"
+        }
+    ];
+
+    const count = await gamesCollection.countDocuments();
+
+    if (count === 0) {
+        await gamesCollection.insertMany(games);
+        console.log("Games added to database!");
+    }
 }
 
 
@@ -47,24 +60,6 @@ for (let i = 0; i < publicFiles.length; i++) {
 
 
 // Member 3: Review API goes here
-
-
-// Connect to MongoDB and start the server
-async function startServer() {
-
-    try {
-        await client.connect();
-
-        app.listen(port, function() {
-            console.log("Server running at http://localhost:" + port);
-        });
-
-    } catch (error) {
-        console.log(error);
-    }
-}
-
-startServer();
 
 
 // Get all games
@@ -195,3 +190,23 @@ app.get("/api/reviews/game/:gameId", async function(req, res) {
         });
     }
 });
+
+
+// Connect to MongoDB and start the server
+async function startServer() {
+
+    try {
+        await client.connect();
+
+        await addGames();
+
+        app.listen(port, function() {
+            console.log("Server running at http://localhost:" + port);
+        });
+
+    } catch (error) {
+        console.log(error);
+    }
+}
+
+startServer();
