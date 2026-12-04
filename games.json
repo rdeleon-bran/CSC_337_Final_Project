@@ -3,13 +3,13 @@
         "title": "Minecraft",
         "genre": "Sandbox",
         "description": "A sandbox game where players can explore, build, and survive in an open world.",
-        "image": "minecraft.jpg"
+        "image": "images/minecraft.jpg"
     },
     {
         "title": "Limbus Company",
         "genre": "RPG",
         "description": "A turn-based role-playing game where players manage a group of Sinners and explore a dark city.",
-        "image": "limbus.jpg"
+        "image": "images/limbus.jpg"
     },
     {
         "title": "Stardew Valley",
