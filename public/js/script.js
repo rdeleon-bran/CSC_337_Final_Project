@@ -1,169 +1,196 @@
 console.log("script.js is connected!");
-// ==============================
+
 // Member 2: Game System
-// ==============================
-
-// Get all games from the server
 async function loadGames() {
-
-    console.log("loadGames is running!");
-
-    const response = await fetch("/api/games");
-    const result = await response.json();
-
     const gameList = document.getElementById("gameList");
+    try {
+        const response = await fetch("/api/games");
+        const result = await response.json();
+        gameList.innerHTML = "";
+        if (!result.success) { gameList.textContent = result.message; return; }
+        const games = result.data;
+        if (games.length === 0) { gameList.textContent = "No games found."; return; }
+        for (let i = 0; i < games.length; i++) {
+            const game = games[i];
+            const card = document.createElement("div");
+            card.className = "game-card";
+            const image = document.createElement("img");
+            image.src = game.image;
+            image.alt = game.title;
+            const title = document.createElement("h2");
+            title.textContent = game.title;
+            const genre = document.createElement("p");
+            genre.textContent = game.genre;
+            const link = document.createElement("a");
+            link.className = "button";
+            link.textContent = "View Details";
+            link.href = "gameDetails.html?id=" + game._id;
+            card.append(image, title, genre, link);
+            gameList.appendChild(card);
+        }
+    } catch (error) { gameList.textContent = "Unable to load games."; }
+}
 
-    gameList.innerHTML = "";
-
-    if (!result.success) {
-        gameList.textContent = result.message;
-        return;
-    }
-
-    const games = result.data;
-
-    for (let i = 0; i < games.length; i++) {
-
-        const game = games[i];
-
-        const card = document.createElement("div");
-        card.className = "game-card";
-
+async function loadGameDetails() {
+    const params = new URLSearchParams(window.location.search);
+    const gameId = params.get("id");
+    const details = document.getElementById("gameDetails");
+    const submit = document.querySelector("#reviewForm button[type=submit]");
+    if (submit) submit.disabled = true;
+    if (!gameId) { details.textContent = "Game ID is missing."; return; }
+    try {
+        const response = await fetch("/api/games/" + encodeURIComponent(gameId));
+        const result = await response.json();
+        if (!result.success) { details.textContent = result.message; return; }
+        const game = result.data;
         const image = document.createElement("img");
         image.src = game.image;
         image.alt = game.title;
-
-        const title = document.createElement("h2");
+        const info = document.createElement("div");
+        info.className = "game-info";
+        const title = document.createElement("h1");
         title.textContent = game.title;
-
         const genre = document.createElement("p");
-        genre.textContent = game.genre;
-
-        const link = document.createElement("a");
-        link.className = "button";
-        link.textContent = "View Details";
-        link.href = "gameDetails.html?id=" + game._id;
-
-        card.appendChild(image);
-        card.appendChild(title);
-        card.appendChild(genre);
-        card.appendChild(link);
-
-        gameList.appendChild(card);
-    }
+        genre.textContent = "Genre: " + game.genre;
+        const description = document.createElement("p");
+        description.textContent = game.description;
+        info.append(title, genre, description);
+        details.innerHTML = "";
+        details.append(image, info);
+        if (submit) submit.disabled = false;
+        await loadGameReviews(gameId);
+    } catch (error) { details.textContent = "Unable to load game information."; }
 }
 
-
-// Get information about one game
-async function loadGameDetails() {
-
-    const params = new URLSearchParams(window.location.search);
-    const gameId = params.get("id");
-
-    const details = document.getElementById("gameDetails");
-
-    if (!gameId) {
-        details.textContent = "Game ID is missing.";
-        return;
-    }
-
-    const response = await fetch("/api/games/" + gameId);
-    const result = await response.json();
-
-    if (!result.success) {
-        details.textContent = result.message;
-        return;
-    }
-
-    const game = result.data;
-
-    const image = document.createElement("img");
-    image.src = game.image;
-    image.alt = game.title;
-
-    const info = document.createElement("div");
-    info.className = "game-info";
-
-    const title = document.createElement("h1");
-    title.textContent = game.title;
-
-    const genre = document.createElement("p");
-    genre.textContent = "Genre: " + game.genre;
-
-    const description = document.createElement("p");
-    description.textContent = game.description;
-
-    info.appendChild(title);
-    info.appendChild(genre);
-    info.appendChild(description);
-
-    details.innerHTML = "";
-    details.appendChild(image);
-    details.appendChild(info);
-
-    loadGameReviews(gameId);
-}
-
-
-// Get all reviews for a specific game
 async function loadGameReviews(gameId) {
-
-    const response = await fetch("/api/reviews/game/" + gameId);
-    const result = await response.json();
-
     const reviewList = document.getElementById("reviewList");
-
-    reviewList.innerHTML = "";
-
-    if (!result.success) {
-        reviewList.textContent = result.message;
-        return;
-    }
-
-    const reviews = result.data;
-
-    if (reviews.length === 0) {
-        reviewList.textContent = "No reviews yet.";
-        return;
-    }
-
-    for (let i = 0; i < reviews.length; i++) {
-
-        const review = reviews[i];
-
-        const card = document.createElement("div");
-        card.className = "review-card";
-
-        const username = document.createElement("h3");
-        username.textContent = review.username;
-
-        const rating = document.createElement("p");
-        rating.className = "rating";
-        rating.textContent = "Rating: " + review.rating + "/5";
-
-        const content = document.createElement("p");
-        content.textContent = review.content;
-
-        card.appendChild(username);
-        card.appendChild(rating);
-        card.appendChild(content);
-
-        reviewList.appendChild(card);
-    }
+    try {
+        const response = await fetch("/api/reviews/game/" + encodeURIComponent(gameId));
+        const result = await response.json();
+        reviewList.innerHTML = "";
+        if (!result.success) { reviewList.textContent = result.message; return; }
+        if (result.data.length === 0) { reviewList.textContent = "No reviews yet."; return; }
+        for (let i = 0; i < result.data.length; i++) {
+            const review = result.data[i];
+            const card = document.createElement("div");
+            card.className = "review-card";
+            const username = document.createElement("h3");
+            username.textContent = review.username;
+            const rating = document.createElement("p");
+            rating.className = "rating";
+            rating.textContent = "Rating: " + review.rating + "/5";
+            const content = document.createElement("p");
+            content.textContent = review.content;
+            card.append(username, rating, content);
+            reviewList.appendChild(card);
+        }
+    } catch (error) { reviewList.textContent = "Unable to load reviews."; }
 }
 
-if (document.getElementById("gameList")) {
-    loadGames().catch(function(error) {
-        console.log(error);
-        document.getElementById("gameList").textContent =
-            "Unable to load games.";
-    });
+// Member 3: Review System 
+async function submitReview(event) {
+    event.preventDefault();
+    const gameId = new URLSearchParams(window.location.search).get("id");
+    const rating = Number(document.getElementById("rating").value);
+    const content = document.getElementById("content").value;
+    const isAnonymous = document.getElementById("isAnonymous").checked;
+    const message = document.getElementById("reviewMessage");
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+        const response = await fetch("/api/reviews", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gameId, rating, content, isAnonymous })
+        });
+        const result = await response.json();
+        message.textContent = result.message;
+        if (result.success) {
+            document.getElementById("reviewForm").reset();
+            await loadGameReviews(gameId);
+        }
+    } catch (error) { message.textContent = "Unable to submit review."; }
+    finally { button.disabled = false; }
 }
 
-if (document.getElementById("gameDetails")) {
-    loadGameDetails().catch(function(error) {
-        console.log(error);
-        document.getElementById("gameDetails").textContent =
-            "Unable to load game information or reviews.";
-    });
+async function loadMyReviews() {
+    const reviewList = document.getElementById("myReviewList");
+    try {
+        const response = await fetch("/api/reviews/my");
+        const result = await response.json();
+        reviewList.innerHTML = "";
+        if (!result.success) { reviewList.textContent = result.message; return; }
+        const reviews = result.data;
+        if (reviews.length === 0) { reviewList.textContent = "You have not written any reviews."; return; }
+        for (let i = 0; i < reviews.length; i++) {
+            const review = reviews[i];
+            const card = document.createElement("div");
+            card.className = "review-card";
+            const title = document.createElement("h3");
+            title.textContent = review.gameTitle;
+            const rating = document.createElement("p");
+            rating.className = "rating";
+            rating.textContent = "Rating: " + review.rating + "/5";
+            const content = document.createElement("p");
+            content.textContent = review.content;
+            const anonymous = document.createElement("p");
+            anonymous.textContent = review.isAnonymous ? "Posted anonymously" : "Posted publicly";
+            const editButton = document.createElement("button");
+            editButton.textContent = "Edit";
+            editButton.onclick = function() { editReview(review); };
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "Delete";
+            deleteButton.className = "delete-button";
+            deleteButton.onclick = function() { deleteReview(review._id); };
+            card.append(title, rating, content, anonymous, editButton, deleteButton);
+            reviewList.appendChild(card);
+        }
+    } catch (error) { reviewList.textContent = "Unable to load your reviews."; }
 }
+
+async function editReview(review) {
+    const newRating = prompt("Enter a new rating (1-5):", review.rating);
+    if (newRating === null) return;
+    const content = prompt("Edit your review:", review.content);
+    if (content === null) return;
+    const anonymousInput = prompt("Post anonymously? Enter yes or no:", review.isAnonymous ? "yes" : "no");
+    if (anonymousInput === null) return;
+    const choice = anonymousInput.trim().toLowerCase();
+    if (choice !== "yes" && choice !== "no") { alert("Please enter yes or no."); return; }
+    const rating = Number(newRating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || content.trim() === "") {
+        alert("Enter a rating from 1 to 5 and non-empty review content."); return;
+    }
+    const message = document.getElementById("myReviewMessage");
+    try {
+        const response = await fetch("/api/reviews/" + review._id, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rating, content, isAnonymous: choice === "yes" })
+        });
+        const result = await response.json();
+        message.textContent = result.message;
+        if (result.success) await loadMyReviews();
+    } catch (error) { message.textContent = "Unable to update review."; }
+}
+
+async function deleteReview(reviewId) {
+    if (!confirm("Are you sure you want to delete this review?")) return;
+    const message = document.getElementById("myReviewMessage");
+    try {
+        const response = await fetch("/api/reviews/" + reviewId, { method: "DELETE" });
+        const result = await response.json();
+        message.textContent = result.message;
+        if (result.success) await loadMyReviews();
+    } catch (error) { message.textContent = "Unable to delete review."; }
+}
+
+// Member 1: Add user functions here
+
+// Run functions only on the matching pages.
+if (document.getElementById("gameList")) loadGames();
+if (document.getElementById("gameDetails")) loadGameDetails();
+if (document.querySelector("form#reviewForm")) {
+    document.getElementById("reviewForm").addEventListener("submit", submitReview);
+}
+if (document.getElementById("myReviewList")) loadMyReviews();
