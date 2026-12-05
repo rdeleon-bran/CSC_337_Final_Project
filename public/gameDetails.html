@@ -27,11 +27,39 @@
         <!-- Game information-->
         <div id="gameDetails" class="game-details"></div>
 
-        <!-- Review form: Member 3 -->
+        <!-- Review form-->
+        
         <section>
             <h2>Write a Review</h2>
-            <div id="reviewForm"></div>
+            <form id="reviewForm">
+                <label for="rating">Rating:</label>
+
+                <select id="rating" required>
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Good</option>
+                    <option value="3">3 - Average</option>
+                    <option value="2">2 - Poor</option>
+                    <option value="1">1 - Terrible</option>
+                </select>
+
+                <label for="content">Your Review:</label>
+
+                <textarea id="content"
+                      placeholder="Write your review here..."
+                      required></textarea>
+
+                <label>
+                    <input type="checkbox" id="isAnonymous">
+                    Post anonymously
+                </label>
+
+                <button type="submit">Submit Review</button>
+
+                <p id="reviewMessage"></p>
+
+            </form>
         </section>
+
 
         <!--Review list-->
         <section>
