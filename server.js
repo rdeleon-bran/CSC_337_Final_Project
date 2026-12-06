@@ -1,28 +1,27 @@
-
 const express = require("express");
+const session = require("express-session");
 const { MongoClient, ObjectId } = require("mongodb");
-
+const path = require("path");
 const app = express();
 const port = 8080;
-
 const client = new MongoClient("mongodb://localhost:27017");
 const database = client.db("gameReviewDB");
-
 app.use(express.json());
-
-app.use(express.static(__dirname + "/public"));
-
-// Open the home page
+// Shared session configuration. Member 1 should reuse this configuration.
+app.use(session({
+    secret: process.env.SESSION_SECRET || "local-game-review-development-only",
+    resave: false,
+    saveUninitialized: false
+}));
+// Serve only the frontend files inside public.
+app.use(express.static(path.join(__dirname, "public")));
 app.get("/", function(req, res) {
-    res.sendFile(__dirname + "/public/home.html");
+    res.sendFile(path.join(__dirname, "public", "home.html"));
 });
 
-
-// Add games to the database
+// Prepare initial games without deleting existing records.
 async function addGames() {
-
     const gamesCollection = database.collection("games");
-
     const games = [
         {
             title: "Minecraft",
@@ -43,170 +42,164 @@ async function addGames() {
             image: "images/stardewvalley.jpg"
         }
     ];
-
-    const count = await gamesCollection.countDocuments();
-
-    if (count === 0) {
+    if (await gamesCollection.countDocuments() === 0) {
         await gamesCollection.insertMany(games);
         console.log("Games added to database!");
     }
+    // Fix old image paths from the previous flat-folder version.
+    for (let i = 0; i < games.length; i++) {
+        const game = games[i];
+        await gamesCollection.updateMany(
+            { title: game.title, image: game.image.replace("images/", "") },
+            { $set: { image: game.image } }
+        );
+    }
 }
 
+// ===== Member 1: Add user routes here =====
+// After successful login: req.session.userId = user._id.toString();
 
-// Member 1: User API goes here
-
-
-// Member 2: Game API goes here
-
-
-// Member 3: Review API goes here
-
-
-// Get all games
+// ===== Member 2: Game System =====
 app.get("/api/games", async function(req, res) {
-
     try {
-
-        const collection = database.collection("games");
-
-        const games = await collection.find({}).toArray();
-
-        res.json({
-            success: true,
-            data: games
-        });
-
+        const games = await database.collection("games").find({}).toArray();
+        res.json({ success: true, data: games });
     } catch (error) {
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to get games."
-        });
+        res.status(500).json({ success: false, message: "Unable to get games." });
     }
 });
 
-
-// Get a game by its ID
 app.get("/api/games/:id", async function(req, res) {
-
     try {
-
         const gameId = req.params.id;
-
         if (!ObjectId.isValid(gameId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid game ID."
-            });
+            return res.status(400).json({ success: false, message: "Invalid game ID." });
         }
-
-        const collection = database.collection("games");
-
-        const game = await collection.findOne({
-            _id: new ObjectId(gameId)
-        });
-
-        if (!game) {
-            return res.status(404).json({
-                success: false,
-                message: "Game not found."
-            });
-        }
-
-        res.json({
-            success: true,
-            data: game
-        });
-
+        const game = await database.collection("games").findOne({ _id: new ObjectId(gameId) });
+        if (!game) return res.status(404).json({ success: false, message: "Game not found." });
+        res.json({ success: true, data: game });
     } catch (error) {
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to get game details."
-        });
+        res.status(500).json({ success: false, message: "Unable to get game details." });
     }
 });
 
-
-// Get all reviews for a specific game
+// Public reviews: never send the identity of anonymous reviewers.
 app.get("/api/reviews/game/:gameId", async function(req, res) {
-
     try {
-
         const gameId = req.params.gameId;
-
         if (!ObjectId.isValid(gameId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid game ID."
-            });
+            return res.status(400).json({ success: false, message: "Invalid game ID." });
         }
-
-        const reviewsCollection = database.collection("reviews");
-        const usersCollection = database.collection("users");
-
-        const reviews = await reviewsCollection.find({
-            gameId: new ObjectId(gameId)
-        }).toArray();
-
+        const reviews = await database.collection("reviews").find({ gameId: new ObjectId(gameId) }).toArray();
         const reviewList = [];
-
         for (let i = 0; i < reviews.length; i++) {
-
             const review = reviews[i];
-
             let username = "Anonymous";
-
             if (!review.isAnonymous) {
-
-                const user = await usersCollection.findOne({
-                    _id: review.userId
-                });
-
-                if (user) {
-                    username = user.username;
-                } else {
-                    username = "Unknown User";
-                }
+                const user = await database.collection("users").findOne({ _id: review.userId });
+                username = user ? user.username : "Unknown User";
             }
-
-            reviewList.push({
-                username: username,
-                rating: review.rating,
-                content: review.content
-            });
+            reviewList.push({ username: username, rating: review.rating, content: review.content });
         }
-
-        res.json({
-            success: true,
-            data: reviewList
-        });
-
+        res.json({ success: true, data: reviewList });
     } catch (error) {
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to get reviews."
-        });
+        res.status(500).json({ success: false, message: "Unable to get reviews." });
     }
 });
 
+// ===== Member 3: Review System =====
+// Check the login session before allowing private review operations.
+function requireReviewLogin(req, res, next) {
+    if (!req.session || !req.session.userId || !ObjectId.isValid(req.session.userId)) {
+        return res.status(401).json({ success: false, message: "Please log in first." });
+    }
+    next();
+}
 
-// Connect to MongoDB and start the server
+// Validate the review fields sent by the browser.
+function validReview(body) {
+    return body && Number.isInteger(body.rating) && body.rating >= 1 && body.rating <= 5 &&
+        typeof body.content === "string" && body.content.trim() !== "" &&
+        typeof body.isAnonymous === "boolean";
+}
+
+app.post("/api/reviews", requireReviewLogin, async function(req, res) {
+    try {
+        if (!validReview(req.body) || !ObjectId.isValid(req.body.gameId)) {
+            return res.status(400).json({ success: false, message: "Invalid game ID, rating or review content." });
+        }
+        const gameId = new ObjectId(req.body.gameId);
+        const game = await database.collection("games").findOne({ _id: gameId });
+        if (!game) return res.status(404).json({ success: false, message: "Game not found." });
+        await database.collection("reviews").insertOne({
+            userId: new ObjectId(req.session.userId),
+            gameId: gameId,
+            rating: req.body.rating,
+            content: req.body.content.trim(),
+            isAnonymous: req.body.isAnonymous,
+            createdAt: new Date()
+        });
+        res.status(201).json({ success: true, message: "Review submitted successfully." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Unable to submit review." });
+    }
+});
+
+app.get("/api/reviews/my", requireReviewLogin, async function(req, res) {
+    try {
+        const reviews = await database.collection("reviews").find({ userId: new ObjectId(req.session.userId) }).toArray();
+        for (let i = 0; i < reviews.length; i++) {
+            const game = await database.collection("games").findOne({ _id: reviews[i].gameId });
+            reviews[i].gameTitle = game ? game.title : "Unknown Game";
+        }
+        res.json({ success: true, data: reviews });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Unable to get your reviews." });
+    }
+});
+
+app.put("/api/reviews/:id", requireReviewLogin, async function(req, res) {
+    try {
+        if (!ObjectId.isValid(req.params.id) || !validReview(req.body)) {
+            return res.status(400).json({ success: false, message: "Invalid review ID, rating or review content." });
+        }
+        const result = await database.collection("reviews").updateOne(
+            { _id: new ObjectId(req.params.id), userId: new ObjectId(req.session.userId) },
+            { $set: { rating: req.body.rating, content: req.body.content.trim(), isAnonymous: req.body.isAnonymous } }
+        );
+        if (result.matchedCount === 0) return res.status(404).json({ success: false, message: "Review not found or permission denied." });
+        res.json({ success: true, message: "Review updated successfully." });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Unable to update review." });
+    }
+});
+
+app.delete("/api/reviews/:id", requireReviewLogin, async function(req, res) {
+    try {
+        if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid review ID." });
+        const result = await database.collection("reviews").deleteOne({
+            _id: new ObjectId(req.params.id), userId: new ObjectId(req.session.userId)
+        });
+        if (result.deletedCount === 0) return res.status(404).json({ success: false, message: "Review not found or permission denied." });
+        res.json({ success: true, message: "Review deleted successfully." });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Unable to delete review." });
+    }
+});
+
 async function startServer() {
-
     try {
         await client.connect();
-
         await addGames();
-
         app.listen(port, function() {
             console.log("Server running at http://localhost:" + port);
         });
-
     } catch (error) {
-        console.log(error);
+        console.error(error);
+        process.exitCode = 1;
+        await client.close();
     }
 }
-
 startServer();
+
