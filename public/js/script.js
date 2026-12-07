@@ -1,4 +1,181 @@
 console.log("script.js is connected!");
+// ==============================
+// Member 1: Users
+// ==============================
+
+const registerForm = document.getElementById("registerForm");
+
+if (registerForm) {
+    registerForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const email = document.getElementById("email").value;
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        try {
+            const response = await fetch("/api/users", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    email: email,
+                    username: username,
+                    password: password
+                })
+            });
+
+            const result = await response.json();
+
+            alert(result.message);
+
+        } catch (error) {
+            console.log(error);
+            alert("Unable to register user.");
+        }
+    });
+}
+
+
+ // Login an existing user
+const loginForm = document.getElementById("loginForm");
+
+if (loginForm) {
+    loginForm.addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        try {
+
+            const response = await fetch("/api/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password
+                })
+            });
+
+            const result = await response.json();
+
+            alert(result.message);
+
+            if (result.success) {
+                window.location.href = "profile.html";
+            }
+
+        } catch (error) {
+            console.log(error);
+            alert("Unable to login.");
+        }
+    });
+}
+
+// Logout the current user
+const logoutButton = document.getElementById("logoutButton");
+
+if (logoutButton) {
+    logoutButton.addEventListener("click", async function() {
+
+        const response = await fetch("/api/logout", {
+            method: "POST"
+        });
+
+        const result = await response.json();
+
+        alert(result.message);
+
+        if (result.success) {
+            window.location.href = "login.html";
+        }
+
+    });
+}
+
+// Load the user's profile
+const profileUsername = document.getElementById("profileUsername");
+
+if (profileUsername) {
+
+    async function loadProfile() {
+
+        try {
+
+            const response = await fetch("/api/profile");
+            const result = await response.json();
+
+            if (!result.success) {
+                alert(result.message);
+                window.location.href = "login.html";
+                return;
+            }
+
+            // Display username and email
+            document.getElementById("profileUsername").textContent = result.username;
+            document.getElementById("profileEmail").textContent = result.email;
+
+            // Display the user's reviews
+            const myReviews = document.getElementById("myReviews");
+
+            myReviews.innerHTML = "";
+
+            if (result.reviews.length === 0) {
+                myReviews.textContent = "You have not written any reviews yet.";
+                return;
+            }
+
+            for (let i = 0; i < result.reviews.length; i++) {
+
+                const review = result.reviews[i];
+
+                const reviewDiv = document.createElement("div");
+
+                const gameTitle = document.createElement("h3");
+                gameTitle.textContent = review.gameTitle;
+
+                const rating = document.createElement("p");
+                rating.textContent = "Rating: " + review.rating + "/5";
+
+                const content = document.createElement("p");
+                content.textContent = review.content;
+
+                const reviewDate = document.createElement("p");
+
+                let date = "Unknown";
+
+                if (review.createdAt) {
+                    date = new Date(review.createdAt).toLocaleDateString();
+                }
+
+                reviewDate.textContent = "Date: " + date;
+
+                reviewDiv.appendChild(gameTitle);
+                reviewDiv.appendChild(rating);
+                reviewDiv.appendChild(content);
+                reviewDiv.appendChild(reviewDate);
+
+                myReviews.appendChild(reviewDiv);
+            }
+
+        } catch (error) {
+
+            console.log(error);
+            alert("Unable to load profile.");
+
+        }
+    }
+
+    loadProfile();
+}
+// ==============================
+// Member 2: Game System
+// ==============================
 
 // Member 2: Game System
 async function loadGames() {

@@ -2,11 +2,15 @@ const express = require("express");
 const session = require("express-session");
 const { MongoClient, ObjectId } = require("mongodb");
 const path = require("path");
+const bcrypt = require("bcrypt");
+
+
 const app = express();
 const port = 8080;
 const client = new MongoClient("mongodb://localhost:27017");
 const database = client.db("gameReviewDB");
 app.use(express.json());
+
 // Shared session configuration. Member 1 should reuse this configuration.
 app.use(session({
     secret: process.env.SESSION_SECRET || "local-game-review-development-only",
@@ -60,6 +64,230 @@ async function addGames() {
 // After successful login: req.session.userId = user._id.toString();
 
 // ===== Member 2: Game System =====
+// Member 1: User API goes here
+
+
+ // Register a new user
+app.post("/api/users", async function(req, res) {
+
+    try {
+
+        const users = database.collection("users");
+
+        // Get information from the form
+        const username = req.body.username;
+        const email = req.body.email;
+        const password = req.body.password;
+
+        // Check if the user already exists
+        const user = await users.findOne({
+            username: username
+        });
+
+        const emailExists = await users.findOne({
+            email: email
+        });
+
+        if (user || emailExists) {
+            res.json({
+                success: false,
+                message: "Username or email already exists."
+            });
+            return;
+        }
+
+        // Encrypt the password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Add the new user
+        const result = await users.insertOne({
+            username: username,
+            email: email,
+            password: hashedPassword
+        });
+
+        res.json({
+            success: true,
+            message: "Registration successful!",
+            userId: result.insertedId
+        });
+
+    } catch (error) {
+        console.log(error);
+
+        res.json({
+            success: false,
+            message: "Unable to register user."
+        });
+    }
+});
+
+
+ // Login an existing user
+app.post("/api/login", async function(req, res) {
+
+    try {
+
+        const users = database.collection("users");
+
+        const username = req.body.username;
+        const password = req.body.password;
+
+        // Find the user
+        const user = await users.findOne({
+            username: username
+        });
+
+        if (!user) {
+            res.json({
+                success: false,
+                message: "User not found."
+            });
+            return;
+        }
+
+        // Check the password
+        const passwordMatch = await bcrypt.compare(password, user.password);
+
+        if (!passwordMatch) {
+            res.json({
+                success: false,
+                message: "Incorrect password."
+            });
+            return;
+        }
+
+        // save the user's ID in the session
+
+        req.session.userId = user._id;
+
+        res.json({
+            success: true,
+            message: "Login successful!",
+            userId: user._id
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.json({
+            success: false,
+            message: "Unable to login."
+        });
+    }
+});
+
+// Logout the current user
+app.post("/api/logout", function(req, res) {
+    req.session.destroy(function(error) {
+        if (error) {
+            res.json({
+                success: false,
+                message: "Unable to logout."
+            });
+            return;
+        }
+
+        res.json({
+            success: true,
+            message: "Logout successful!"
+        });
+    });
+});
+
+// Get the logged-in user's profile and reviews
+app.get("/api/profile", async function(req, res) {
+
+    try {
+
+        // Check if the user is logged in
+        if (!req.session.userId) {
+            res.json({
+                success: false,
+                message: "Please login first."
+            });
+            return;
+        }
+
+        const users = database.collection("users");
+        const reviews = database.collection("reviews");
+        const games = database.collection("games");
+
+        // Find the logged-in user
+        console.log("Session ID:", req.sessionID);
+        console.log("User ID:", req.session.userId);
+        const user = await users.findOne({
+            _id: new ObjectId(req.session.userId)
+        });
+
+        console.log("Found user:", user);
+        
+        if (!user) {
+            res.json({
+                success: false,
+                message: "User not found."
+            });
+            return;
+        }
+
+        // Find all reviews written by this user
+        const userReviews = await reviews.find({
+            userId: req.session.userId
+        }).toArray();
+
+        // Get the game title for each review
+        const reviewList = [];
+
+        for (let i = 0; i < userReviews.length; i++) {
+
+            const review = userReviews[i];
+
+            const game = await games.findOne({
+                _id: review.gameId
+            });
+
+            let gameTitle = "Unknown Game";
+
+            if (game) {
+                gameTitle = game.title;
+            }
+
+            reviewList.push({
+                gameTitle: gameTitle,
+                rating: review.rating,
+                content: review.content,
+                isAnonymous: review.isAnonymous,
+                createdAt: review.createdAt
+            });
+        }
+
+        // Send the profile information to the browser
+        res.json({
+            success: true,
+            username: user.username,
+            email: user.email,
+            reviews: reviewList
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.json({
+            success: false,
+            message: "Unable to load profile."
+        });
+    }
+});
+
+// Member 2: Game API goes here
+
+
+// Member 3: Review API goes here
+
+
+// Get all games
 app.get("/api/games", async function(req, res) {
     try {
         const games = await database.collection("games").find({}).toArray();
