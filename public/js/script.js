@@ -264,7 +264,9 @@ async function loadGameReviews(gameId) {
     } catch (error) { reviewList.textContent = "Unable to load reviews."; }
 }
 
-// Member 3: Review System 
+// ==============================
+// Member 3: Review System
+// ==============================
 async function submitReview(event) {
     event.preventDefault();
     const gameId = new URLSearchParams(window.location.search).get("id");
@@ -362,7 +364,6 @@ async function deleteReview(reviewId) {
     } catch (error) { message.textContent = "Unable to delete review."; }
 }
 
-// Member 1: Add user functions here
 
 // Run functions only on the matching pages.
 if (document.getElementById("gameList")) loadGames();
