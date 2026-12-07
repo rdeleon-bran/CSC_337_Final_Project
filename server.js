@@ -63,10 +63,6 @@ async function addGames() {
 // ===== Member 1: Add user routes here =====
 // After successful login: req.session.userId = user._id.toString();
 
-// ===== Member 2: Game System =====
-// Member 1: User API goes here
-
-
  // Register a new user
 app.post("/api/users", async function(req, res) {
 
@@ -159,7 +155,7 @@ app.post("/api/login", async function(req, res) {
 
         // save the user's ID in the session
 
-        req.session.userId = user._id;
+        req.session.userId = user._id.toString();
 
         res.json({
             success: true,
@@ -233,7 +229,7 @@ app.get("/api/profile", async function(req, res) {
 
         // Find all reviews written by this user
         const userReviews = await reviews.find({
-            userId: req.session.userId
+            userId: new ObjectId(req.session.userId)
         }).toArray();
 
         // Get the game title for each review
@@ -281,12 +277,8 @@ app.get("/api/profile", async function(req, res) {
     }
 });
 
-// Member 2: Game API goes here
 
-
-// Member 3: Review API goes here
-
-
+// ===== Member 2: Game System =====
 // Get all games
 app.get("/api/games", async function(req, res) {
     try {
@@ -311,6 +303,9 @@ app.get("/api/games/:id", async function(req, res) {
     }
 });
 
+
+
+// Member 3: Review API goes here
 // Public reviews: never send the identity of anonymous reviewers.
 app.get("/api/reviews/game/:gameId", async function(req, res) {
     try {
