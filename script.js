@@ -126,7 +126,7 @@ if (profileUsername) {
             myReviews.innerHTML = "";
 
             if (result.reviews.length === 0) {
-                myReviews.textContent = "You have not written any reviews yet.";
+                myReviews.textContent = "You have no reviews to display.";
                 return;
             }
 
@@ -300,7 +300,7 @@ async function loadMyReviews() {
         reviewList.innerHTML = "";
         if (!result.success) { reviewList.textContent = result.message; return; }
         const reviews = result.data;
-        if (reviews.length === 0) { reviewList.textContent = "You have not written any reviews."; return; }
+        if (reviews.length === 0) { reviewList.textContent = "You have no reviews to edit.\n"; return; }
         for (let i = 0; i < reviews.length; i++) {
             const review = reviews[i];
             const card = document.createElement("div");

@@ -18,9 +18,9 @@ app.use(session({
     saveUninitialized: false
 }));
 // Serve only the frontend files inside public.
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname)));
 app.get("/", function(req, res) {
-    res.sendFile(path.join(__dirname, "public", "home.html"));
+    res.sendFile(path.join(__dirname, "home.html"));
 });
 
 // Prepare initial games without deleting existing records.
@@ -31,32 +31,24 @@ async function addGames() {
             title: "Minecraft",
             genre: "Sandbox",
             description: "A sandbox game where players can explore, build, and survive in an open world.",
-            image: "images/minecraft.jpg"
+            image: "minecraft.jpg"
         },
         {
             title: "Limbus Company",
             genre: "RPG",
             description: "A turn-based role-playing game where players manage a group of Sinners and explore a dark city.",
-            image: "images/limbus.jpg"
+            image: "limbus.jpg"
         },
         {
             title: "Stardew Valley",
             genre: "Simulation",
             description: "A farming simulation game where players grow crops, raise animals, and meet villagers.",
-            image: "images/stardewvalley.jpg"
+            image: "stardewvalley.jpg"
         }
     ];
     if (await gamesCollection.countDocuments() === 0) {
         await gamesCollection.insertMany(games);
         console.log("Games added to database!");
-    }
-    // Fix old image paths from the previous flat-folder version.
-    for (let i = 0; i < games.length; i++) {
-        const game = games[i];
-        await gamesCollection.updateMany(
-            { title: game.title, image: game.image.replace("images/", "") },
-            { $set: { image: game.image } }
-        );
     }
 }
 
